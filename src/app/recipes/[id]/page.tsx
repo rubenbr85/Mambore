@@ -120,7 +120,7 @@ function StartBar({ recipe }: { recipe: RecipeDetail }) {
     return <p className="text-muted">Esta receta todavía no tiene pasos.</p>;
   }
   return (
-    <div className="pb-safe fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-cream via-cream to-cream/0 px-5 pt-6 md:px-8 lg:static lg:bg-none lg:p-0">
+    <div className="pb-safe fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-cream via-cream to-cream/0 px-5 pt-6 md:px-8 lg:sticky lg:bottom-0 lg:bg-gradient-to-t lg:px-0 lg:pb-6">
       <Link
         href={`/recipes/${recipe.id}/cook`}
         className="flex h-16 w-full items-center justify-center gap-3 rounded-full bg-terracotta text-xl font-semibold text-on-terracotta shadow-lg shadow-terracotta/25 active:scale-[0.98] lg:max-w-sm"
