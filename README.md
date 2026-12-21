@@ -54,6 +54,44 @@ npm run dev                 # http://localhost:3000
 - Los route handlers de escritura llaman a `requireEditor()` (`src/lib/auth/require-editor.ts`),
   que vuelve a consultar la lista: quitar un email surte efecto aunque su sesión siga abierta.
 
+## API
+
+Lectura pública; escritura solo para editores (401 si no hay sesión autorizada).
+
+| Método y ruta | Descripción |
+|---|---|
+| `GET /api/recipes?q=&difficultyId=&maxTime=` | Listado ligero. `q` busca en título, descripción e ingredientes sin distinguir tildes ni mayúsculas |
+| `GET /api/recipes/{id}` | Detalle con ingredientes y pasos ordenados |
+| `POST /api/recipes` | Crea receta + ingredientes + pasos (201) |
+| `PUT /api/recipes/{id}` | Reemplaza la receta entera; los pasos reciben ids nuevos |
+| `DELETE /api/recipes/{id}` | Borra en cascada (204) |
+| `POST /api/recipes/{id}/steps` | Añade un paso; sin `stepNumber` va al final, en una posición ocupada desplaza los siguientes |
+| `PUT /api/recipes/{id}/steps/{stepId}` | Modifica campos; con `stepNumber` mueve el paso y reordena |
+| `DELETE /api/recipes/{id}/steps/{stepId}` | Borra el paso y compacta la numeración (204) |
+| `GET /api/difficulties` | Tabla maestra de dificultades |
+
+Los pasos de una receta siempre quedan numerados 1..n sin huecos. Validaciones: `speed` y `power`
+0-12, `timeSeconds` ≥ 0, `stepNumber` ≥ 1. Errores con el formato
+`{ "error": { "code", "message", "details"? } }` (400 / 401 / 404 / 500).
+
+Ejemplo de alta:
+
+```json
+POST /api/recipes
+{
+  "title": "Crema de calabaza",
+  "description": "Suave y rápida",
+  "difficultyId": 1,
+  "totalTimeMinutes": 30,
+  "ingredients": [{ "rawText": "500 g de calabaza", "normalized": "calabaza" }],
+  "steps": [
+    { "stepNumber": 1, "description": "Trocear", "speed": 5, "timeSeconds": 10 },
+    { "stepNumber": 2, "description": "Cocinar", "jar": "Principal", "blade": "Picadora",
+      "speed": 1, "temperature": 100, "power": 8, "timeSeconds": 1200 }
+  ]
+}
+```
+
 ## Modelo de datos
 
 | Tabla | Contenido |
