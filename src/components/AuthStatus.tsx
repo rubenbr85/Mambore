@@ -1,31 +1,13 @@
 import Link from "next/link";
-import { auth, signOut } from "@/auth";
+import { getSession } from "@/lib/auth/session";
 
-/** Muestra "Entrar" o el email del editor con "Salir". Va dentro de <Suspense>. */
+/** Acceso a la cuenta en la cabecera (escritorio/iPad). Va dentro de <Suspense>. */
 export async function AuthStatus() {
-  const session = await auth();
+  const session = await getSession();
   const email = session?.user?.email;
-
-  if (!email) {
-    return (
-      <Link href="/login" className="text-sm font-medium underline-offset-4 hover:underline">
-        Entrar
-      </Link>
-    );
-  }
-
   return (
-    <form
-      className="flex items-center gap-3 text-sm"
-      action={async () => {
-        "use server";
-        await signOut({ redirectTo: "/" });
-      }}
-    >
-      <span className="truncate text-neutral-600 dark:text-neutral-400">{email}</span>
-      <button type="submit" className="font-medium underline-offset-4 hover:underline">
-        Salir
-      </button>
-    </form>
+    <Link href="/login" className="flex h-11 items-center rounded-full px-4 font-medium text-muted hover:text-ink">
+      {email ? <span className="max-w-56 truncate">{email}</span> : "Entrar"}
+    </Link>
   );
 }

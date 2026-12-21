@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireEditor } from "@/lib/auth/require-editor";
+import { invalidateRecipe } from "@/lib/data/invalidate";
 import { assertUuid, parseJsonBody, toErrorResponse } from "@/lib/http/responses";
 import { updateStepSchema } from "@/lib/validation/step.schema";
 import { STEP_NOT_FOUND, deleteStep, updateStep } from "@/services/step.service";
@@ -20,7 +21,9 @@ export async function PUT(request: NextRequest, ctx: Context) {
     await requireEditor();
     const { id, stepId } = await readIds(ctx);
     const body = updateStepSchema.parse(await parseJsonBody(request));
-    return NextResponse.json(await updateStep(id, stepId, body));
+    const step = await updateStep(id, stepId, body);
+    invalidateRecipe(id);
+    return NextResponse.json(step);
   } catch (error) {
     return toErrorResponse(error);
   }
@@ -32,6 +35,7 @@ export async function DELETE(_request: NextRequest, ctx: Context) {
     await requireEditor();
     const { id, stepId } = await readIds(ctx);
     await deleteStep(id, stepId);
+    invalidateRecipe(id);
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     return toErrorResponse(error);

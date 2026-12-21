@@ -49,3 +49,6 @@ next-env.d.ts
 
 # prompts de diseño por pasos (solo locales)
 /docs/
+
+# capturas de revisión visual (Playwright)
+/.playwright-mcp/

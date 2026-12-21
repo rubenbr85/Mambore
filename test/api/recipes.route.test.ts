@@ -22,6 +22,8 @@ vi.mock("@/lib/auth/require-editor", async (importOriginal) => ({
   requireEditor: () => requireEditor(),
 }));
 vi.mock("@/services/recipe.service", () => ({ ...service, RECIPE_NOT_FOUND: "Receta no encontrada" }));
+const invalidateRecipe = vi.fn();
+vi.mock("@/lib/data/invalidate", () => ({ invalidateRecipe: (id?: string) => invalidateRecipe(id) }));
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
@@ -73,6 +75,7 @@ describe("POST /api/recipes", () => {
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual(DETAIL);
     expect(service.createRecipe).toHaveBeenCalledWith(expect.objectContaining({ title: "Crema de calabaza" }));
+    expect(invalidateRecipe).toHaveBeenCalledWith(RECIPE_ID);
   });
 
   it("whenPost_givenNoEditor_then401WithoutCallingService", async () => {
@@ -82,6 +85,7 @@ describe("POST /api/recipes", () => {
 
     expect(response.status).toBe(401);
     expect(service.createRecipe).not.toHaveBeenCalled();
+    expect(invalidateRecipe).not.toHaveBeenCalled();
   });
 
   it("whenPost_givenMalformedJson_then400", async () => {
@@ -136,6 +140,7 @@ describe("PUT /api/recipes/[id]", () => {
 
     expect(response.status).toBe(200);
     expect(service.updateRecipe).toHaveBeenCalledWith(RECIPE_ID, expect.objectContaining({ difficultyId: 1 }));
+    expect(invalidateRecipe).toHaveBeenCalledWith(RECIPE_ID);
   });
 
   it("whenPut_givenNoEditor_then401", async () => {
@@ -160,6 +165,7 @@ describe("DELETE /api/recipes/[id]", () => {
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
     expect(service.deleteRecipe).toHaveBeenCalledWith(RECIPE_ID);
+    expect(invalidateRecipe).toHaveBeenCalledWith(RECIPE_ID);
   });
 
   it("whenDelete_givenNoEditor_then401WithoutDeleting", async () => {
@@ -177,5 +183,6 @@ describe("DELETE /api/recipes/[id]", () => {
     const response = await item.DELETE(jsonRequest(`/api/recipes/${RECIPE_ID}`, "DELETE"), recipeContext(RECIPE_ID));
 
     expect(response.status).toBe(404);
+    expect(invalidateRecipe).not.toHaveBeenCalled();
   });
 });

@@ -3,9 +3,8 @@ import { ZodError, z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { UnauthorizedError } from "@/lib/auth/require-editor";
 import { NotFoundError, ValidationError } from "@/lib/http/errors";
+import { isUuid } from "@/lib/uuid";
 import type { ApiErrorBody, ApiErrorCode } from "@/types/recipe";
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Lee el cuerpo JSON. Un JSON mal formado es un error de validación (400). */
 export async function parseJsonBody(request: Request): Promise<unknown> {
@@ -18,7 +17,7 @@ export async function parseJsonBody(request: Request): Promise<unknown> {
 
 /** Un id que no es UUID no puede existir: se trata como no encontrado. */
 export function assertUuid(id: string, message: string): void {
-  if (!UUID_PATTERN.test(id)) {
+  if (!isUuid(id)) {
     throw new NotFoundError(message);
   }
 }

@@ -1,5 +1,6 @@
 import { NextResponse, connection, type NextRequest } from "next/server";
 import { requireEditor } from "@/lib/auth/require-editor";
+import { invalidateRecipe } from "@/lib/data/invalidate";
 import { parseJsonBody, toErrorResponse } from "@/lib/http/responses";
 import { recipeFiltersSchema, recipeSchema } from "@/lib/validation/recipe.schema";
 import { createRecipe, listRecipes } from "@/services/recipe.service";
@@ -26,7 +27,9 @@ export async function POST(request: NextRequest) {
   try {
     await requireEditor();
     const body = recipeSchema.parse(await parseJsonBody(request));
-    return NextResponse.json(await createRecipe(body), { status: 201 });
+    const recipe = await createRecipe(body);
+    invalidateRecipe(recipe.id);
+    return NextResponse.json(recipe, { status: 201 });
   } catch (error) {
     return toErrorResponse(error);
   }

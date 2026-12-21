@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireEditor } from "@/lib/auth/require-editor";
+import { invalidateRecipe } from "@/lib/data/invalidate";
 import { assertUuid, parseJsonBody, toErrorResponse } from "@/lib/http/responses";
 import { recipeSchema } from "@/lib/validation/recipe.schema";
 import {
@@ -29,7 +30,9 @@ export async function PUT(request: NextRequest, ctx: Context) {
     const { id } = await ctx.params;
     assertUuid(id, RECIPE_NOT_FOUND);
     const body = recipeSchema.parse(await parseJsonBody(request));
-    return NextResponse.json(await updateRecipe(id, body));
+    const recipe = await updateRecipe(id, body);
+    invalidateRecipe(id);
+    return NextResponse.json(recipe);
   } catch (error) {
     return toErrorResponse(error);
   }
@@ -42,6 +45,7 @@ export async function DELETE(_request: NextRequest, ctx: Context) {
     const { id } = await ctx.params;
     assertUuid(id, RECIPE_NOT_FOUND);
     await deleteRecipe(id);
+    invalidateRecipe(id);
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     return toErrorResponse(error);

@@ -1,26 +1,108 @@
 @import "tailwindcss";
 
+/*
+  Mambore — tokens de diseño.
+  Cocina cálida: crema de harina, terracota tostada de cazuela de barro,
+  salvia y ámbar solo para comunicar dificultad. Modo oscuro según el sistema.
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --cream: #f7f1e8;
+  --surface: #fffdf9;
+  --surface-sunk: #efe6da;
+  --ink: #2b1e16;
+  --muted: #76645a;
+  --line: #e3d7c8;
+  --terracotta: #b5502c;
+  --terracotta-strong: #963f20;
+  --on-terracotta: #fffaf4;
+  --sage: #5f7d5a;
+  --amber: #b07a1e;
+  --clay: #8e3a1f;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --cream: #1a1411;
+    --surface: #241c17;
+    --surface-sunk: #120e0c;
+    --ink: #f4ebe2;
+    --muted: #b3a396;
+    --line: #3a2f28;
+    --terracotta: #e0835e;
+    --terracotta-strong: #f09a76;
+    --on-terracotta: #1a1411;
+    --sage: #9bb894;
+    --amber: #e2b15c;
+    --clay: #f0a383;
   }
 }
 
+@theme inline {
+  --color-cream: var(--cream);
+  --color-surface: var(--surface);
+  --color-surface-sunk: var(--surface-sunk);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-terracotta: var(--terracotta);
+  --color-terracotta-strong: var(--terracotta-strong);
+  --color-on-terracotta: var(--on-terracotta);
+  --color-sage: var(--sage);
+  --color-amber: var(--amber);
+  --color-clay: var(--clay);
+
+  --font-sans: var(--font-geist-sans);
+  --font-display: var(--font-bricolage);
+
+  /* Escala tipográfica (base 17 px, ratio ~1.25) */
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.55;
+}
+
+html {
+  background: var(--cream);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: var(--text-base);
+}
+
+:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+/* Zonas seguras de iOS para barras fijas */
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Entrada del paso en el modo guiado: el único movimiento no solicitado de la app */
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-step-in {
+  animation: step-in 260ms ease-out;
 }

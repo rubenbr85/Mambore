@@ -13,6 +13,8 @@ vi.mock("@/lib/auth/require-editor", async (importOriginal) => ({
 }));
 vi.mock("@/services/step.service", () => ({ ...stepService, STEP_NOT_FOUND: "Paso no encontrado" }));
 vi.mock("@/services/recipe.service", () => ({ RECIPE_NOT_FOUND: "Receta no encontrada" }));
+const invalidateRecipe = vi.fn();
+vi.mock("@/lib/data/invalidate", () => ({ invalidateRecipe: (id?: string) => invalidateRecipe(id) }));
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
@@ -43,6 +45,7 @@ describe("POST /api/recipes/[id]/steps", () => {
       RECIPE_ID,
       expect.objectContaining({ description: "Picar", stepNumber: 2, speed: 5 }),
     );
+    expect(invalidateRecipe).toHaveBeenCalledWith(RECIPE_ID);
   });
 
   it("whenPost_givenSpeedOutOfRange_then400WithoutCreating", async () => {
@@ -97,6 +100,7 @@ describe("PUT /api/recipes/[id]/steps/[stepId]", () => {
 
     expect(response.status).toBe(200);
     expect(stepService.updateStep).toHaveBeenCalledWith(RECIPE_ID, STEP_ID, { speed: 3 });
+    expect(invalidateRecipe).toHaveBeenCalledWith(RECIPE_ID);
   });
 
   it("whenPut_givenEmptyBody_then400", async () => {
@@ -137,6 +141,7 @@ describe("DELETE /api/recipes/[id]/steps/[stepId]", () => {
 
     expect(response.status).toBe(204);
     expect(stepService.deleteStep).toHaveBeenCalledWith(RECIPE_ID, STEP_ID);
+    expect(invalidateRecipe).toHaveBeenCalledWith(RECIPE_ID);
   });
 
   it("whenDelete_givenMissingStep_then404", async () => {
@@ -145,6 +150,7 @@ describe("DELETE /api/recipes/[id]/steps/[stepId]", () => {
     const response = await item.DELETE(jsonRequest(STEP_URL, "DELETE"), stepContext(RECIPE_ID, STEP_ID));
 
     expect(response.status).toBe(404);
+    expect(invalidateRecipe).not.toHaveBeenCalled();
   });
 
   it("whenDelete_givenNoEditor_then401WithoutDeleting", async () => {

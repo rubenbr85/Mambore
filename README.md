@@ -8,6 +8,8 @@ PostgreSQL en Neon · Auth.js v5 (Google) · Vitest · Vercel.
 
 ## Puesta en marcha
 
+Requiere Node 20.9 o superior (Vercel usa Node 22).
+
 ### 1. Dependencias
 
 ```bash
@@ -53,6 +55,31 @@ npm run dev                 # http://localhost:3000
   añádelo a `SEED_EDITOR_EMAILS` y `npm run db:seed`, o inserta la fila desde Prisma Studio.
 - Los route handlers de escritura llaman a `requireEditor()` (`src/lib/auth/require-editor.ts`),
   que vuelve a consultar la lista: quitar un email surte efecto aunque su sesión siga abierta.
+
+## Pantallas
+
+| Ruta | Qué es |
+|---|---|
+| `/` | Buscador (sin tildes), filtros por dificultad y tiempo, rejilla de recetas |
+| `/recipes/{id}` | Foto, dificultad, tiempo, ingredientes marcables y botón **Empezar receta** |
+| `/recipes/{id}/cook` | **Modo guiado** a pantalla completa: paso grande, jarra, cuchilla, velocidad, temperatura, potencia, temporizador con aviso sonoro y vibración, pantalla siempre encendida, deslizar o flechas para cambiar de paso |
+| `/recipes/new`, `/recipes/{id}/edit` | Formulario de receta (solo editores) |
+| `/login` | Entrar con Google / cuenta |
+
+Diseño mobile/iPad first con modo oscuro según el sistema. Los tokens de color y tipografía
+están en `src/app/globals.css`.
+
+### PWA
+
+- Manifest en `src/app/manifest.ts`, iconos en `public/icons/` (se regeneran desde
+  `public/icon.svg` con `node scripts/generate-icons.mjs`).
+- Service worker propio en `public/sw.js`, registrado solo en producción: las recetas ya
+  abiertas se pueden seguir cocinando sin conexión.
+
+### Caché de datos
+
+Las páginas leen con `'use cache'` (`src/lib/data/recipes.ts`) y los endpoints de escritura
+invalidan las etiquetas `recipes` y `recipe:{id}` (`src/lib/data/invalidate.ts`).
 
 ## API
 
