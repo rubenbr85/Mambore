@@ -1,0 +1,81 @@
+// Modelo de datos de mambore: recetas guiadas para robot de cocina.
+// La URL de conexión vive en prisma.config.ts (Prisma 7).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Tabla maestra de dificultades (Fácil, Media, Difícil).
+/// Sus filas se insertan en la migración inicial, no en el seed.
+model Difficulty {
+  id        Int      @id
+  code      String   @unique
+  name      String
+  sortOrder Int      @map("sort_order")
+  recipes   Recipe[]
+
+  @@map("difficulties")
+}
+
+model Recipe {
+  id               String       @id @default(uuid()) @db.Uuid
+  title            String
+  description      String
+  imageUrl         String?      @map("image_url")
+  referenceUrl     String?      @map("reference_url")
+  difficultyId     Int          @map("difficulty_id")
+  difficulty       Difficulty   @relation(fields: [difficultyId], references: [id], onDelete: Restrict)
+  totalTimeMinutes Int          @map("total_time_minutes")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+  ingredients      Ingredient[]
+  steps            Step[]
+
+  @@index([difficultyId])
+  @@map("recipes")
+}
+
+model Ingredient {
+  id         String  @id @default(uuid()) @db.Uuid
+  recipeId   String  @map("recipe_id") @db.Uuid
+  recipe     Recipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  rawText    String  @map("raw_text")
+  normalized String?
+  position   Int
+
+  @@index([recipeId, position])
+  @@map("ingredients")
+}
+
+/// Paso guiado. La configuración de máquina es opcional: el importador
+/// no siempre la conoce y se completa a mano.
+model Step {
+  id          String  @id @default(uuid()) @db.Uuid
+  recipeId    String  @map("recipe_id") @db.Uuid
+  recipe      Recipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  stepNumber  Int     @map("step_number")
+  description String
+  jar         String?
+  blade       String?
+  speed       Int?
+  temperature Int?
+  power       Int?
+  timeSeconds Int?    @map("time_seconds")
+
+  @@unique([recipeId, stepNumber])
+  @@map("steps")
+}
+
+/// Lista blanca de cuentas Google que pueden crear/editar/importar recetas.
+model AllowedEditor {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("allowed_editors")
+}
