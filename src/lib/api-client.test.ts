@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deleteRecipe, readApiError, saveRecipe } from "@/lib/api-client";
-import { recipeRequest } from "../../test/factories";
+import { deleteRecipe, readApiError, saveRecipe, uploadImage } from "@/lib/api-client";
+import { OWN_IMAGE_URL, imageFile, recipeRequest } from "../../test/factories";
 
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
@@ -86,6 +86,34 @@ describe("deleteRecipe", () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
 
     const result = await deleteRecipe("r1");
+
+    expect(result.ok === false && result.message).toContain("conexión");
+  });
+});
+
+describe("uploadImage", () => {
+  it("whenUpload_givenSuccess_thenSendsFileAndReturnsUrl", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, { url: OWN_IMAGE_URL }));
+
+    const result = await uploadImage(imageFile());
+
+    expect(result).toEqual({ ok: true, url: OWN_IMAGE_URL });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/images");
+    expect(init.method).toBe("POST");
+    expect(init.body.get("file").name).toBe("foto.jpg");
+  });
+
+  it("whenUpload_givenApiError_thenMessage", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(400, { error: { code: "VALIDATION_ERROR", message: "La foto está vacía" } }));
+
+    expect(await uploadImage(imageFile())).toEqual({ ok: false, message: "La foto está vacía" });
+  });
+
+  it("whenUpload_givenNetworkFailure_thenConnectionMessage", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    const result = await uploadImage(imageFile());
 
     expect(result.ok === false && result.message).toContain("conexión");
   });

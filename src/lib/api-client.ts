@@ -19,6 +19,8 @@ export type SaveRecipeResult =
   | { ok: true; recipe: RecipeDetail }
   | { ok: false; message: string; fieldErrors: FieldErrors };
 
+export type UploadImageResult = { ok: true; url: string } | { ok: false; message: string };
+
 export type DeleteRecipeResult = { ok: true } | { ok: false; message: string };
 
 const NETWORK_ERROR = "No hay conexión con el servidor. Revisa tu conexión y vuelve a intentarlo.";
@@ -46,6 +48,22 @@ export async function saveRecipe(payload: CreateRecipeRequest, id?: string): Pro
     return { ok: true, recipe: (await response.json()) as RecipeDetail };
   } catch {
     return { ok: false, message: NETWORK_ERROR, fieldErrors: {} };
+  }
+}
+
+/** Sube la foto y devuelve la URL que debe guardarse en la receta. */
+export async function uploadImage(file: File): Promise<UploadImageResult> {
+  const body = new FormData();
+  body.append("file", file);
+  try {
+    const response = await fetch("/api/images", { method: "POST", body });
+    if (!response.ok) {
+      return { ok: false, message: (await readApiError(response)).message };
+    }
+    const { url } = (await response.json()) as { url: string };
+    return { ok: true, url };
+  } catch {
+    return { ok: false, message: NETWORK_ERROR };
   }
 }
 

@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { NotFoundError } from "@/lib/http/errors";
 import type { CreateRecipeRequest, RecipeFilters } from "@/lib/validation/recipe.schema";
+import { deleteRecipeImage } from "@/services/image.service";
 import { findRecipeIdsMatching } from "@/services/recipe-search";
 import {
   buildIngredientRows,
@@ -87,14 +88,18 @@ export async function createRecipe(request: CreateRecipeRequest): Promise<Recipe
 
 /**
  * Reemplaza la receta entera: datos, ingredientes y pasos (los pasos
- * reciben ids nuevos). Todo en una transacción.
+ * reciben ids nuevos). Todo en una transacción. La foto anterior se borra
+ * después de confirmarla, para no perderla si algo falla.
  */
 export async function updateRecipe(id: string, request: CreateRecipeRequest): Promise<RecipeDetail> {
-  const row = await prisma.$transaction(async (tx) => {
-    await assertRecipeExists(tx, id);
+  const { row, previousImageUrl } = await prisma.$transaction(async (tx) => {
+    const previous = await tx.recipe.findUnique({ where: { id }, select: { imageUrl: true } });
+    if (!previous) {
+      throw new NotFoundError(RECIPE_NOT_FOUND);
+    }
     await tx.ingredient.deleteMany({ where: { recipeId: id } });
     await tx.step.deleteMany({ where: { recipeId: id } });
-    return tx.recipe.update({
+    const updated = await tx.recipe.update({
       where: { id },
       data: {
         ...recipeFields(request),
@@ -103,16 +108,22 @@ export async function updateRecipe(id: string, request: CreateRecipeRequest): Pr
       },
       include: detailInclude,
     });
+    return { row: updated, previousImageUrl: previous.imageUrl };
   });
+  if (previousImageUrl !== request.imageUrl) {
+    await deleteRecipeImage(previousImageUrl);
+  }
   return toRecipeDetail(row);
 }
 
-/** Borra la receta; ingredientes y pasos caen en cascada (FK ON DELETE CASCADE). */
+/** Borra la receta y su foto; ingredientes y pasos caen en cascada (FK ON DELETE CASCADE). */
 export async function deleteRecipe(id: string): Promise<void> {
+  const recipe = await prisma.recipe.findUnique({ where: { id }, select: { imageUrl: true } });
   const result = await prisma.recipe.deleteMany({ where: { id } });
   if (result.count === 0) {
     throw new NotFoundError(RECIPE_NOT_FOUND);
   }
+  await deleteRecipeImage(recipe?.imageUrl ?? null);
 }
 
 export async function assertRecipeExists(tx: Prisma.TransactionClient, id: string): Promise<void> {

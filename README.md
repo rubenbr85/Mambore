@@ -37,7 +37,16 @@ npm install --legacy-peer-deps
 3. Copia el ID y el secreto a `AUTH_GOOGLE_ID` y `AUTH_GOOGLE_SECRET`.
 4. `npx auth secret` genera `AUTH_SECRET`.
 
-### 4. Variables y migración
+### 4. Fotos en Vercel Blob
+
+1. En Vercel → **Storage**, crea un almacén Blob **público** y conéctalo al proyecto, marcando la
+   opción de añadir el token de lectura/escritura.
+2. Copia `BLOB_READ_WRITE_TOKEN` a tu `.env` local.
+
+> Al superar los límites del plan gratuito (1 GB, 10 GB de transferencia al mes) Vercel bloquea el
+> acceso al almacén durante 30 días.
+
+### 5. Variables y migración
 
 ```bash
 cp .env.example .env        # y rellena los valores
@@ -95,6 +104,7 @@ Lectura pública; escritura solo para editores (401 si no hay sesión autorizada
 | `POST /api/recipes/{id}/steps` | Añade un paso; sin `stepNumber` va al final, en una posición ocupada desplaza los siguientes |
 | `PUT /api/recipes/{id}/steps/{stepId}` | Modifica campos; con `stepNumber` mueve el paso y reordena |
 | `DELETE /api/recipes/{id}/steps/{stepId}` | Borra el paso y compacta la numeración (204) |
+| `POST /api/images` | Sube una foto (multipart, campo `file`; JPEG, PNG o WebP, máx. 4 MB) y devuelve `{ "url" }` para usarla en `imageUrl` (201) |
 | `GET /api/difficulties` | Tabla maestra de dificultades |
 
 Los pasos de una receta siempre quedan numerados 1..n sin huecos. Validaciones: `speed` y `power`
@@ -164,7 +174,7 @@ src/
 
 1. Importa el repositorio en Vercel.
 2. Variables de entorno: `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`,
-   `AUTH_GOOGLE_SECRET`.
+   `AUTH_GOOGLE_SECRET` y `BLOB_READ_WRITE_TOKEN` (se añade al conectar el almacén Blob).
 3. *Install command*: `npm install --legacy-peer-deps`.
 4. Las migraciones se aplican aparte con `npm run db:deploy` (con `DIRECT_URL` de producción),
    no en cada build.

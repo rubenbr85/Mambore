@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NotFoundError } from "@/lib/http/errors";
-import { RECIPE_ID, recipeDetailRow, recipeListRow, recipeRequest, stepRequest } from "../../test/factories";
+import { OWN_IMAGE_URL, RECIPE_ID, recipeDetailRow, recipeListRow, recipeRequest, stepRequest } from "../../test/factories";
 import { createPrismaMock } from "../../test/prisma-mock";
 
 const prisma = createPrismaMock();
 const findRecipeIdsMatching = vi.fn();
+const deleteRecipeImage = vi.fn();
 
 vi.mock("@/lib/prisma", () => ({ prisma }));
+vi.mock("@/services/image.service", () => ({ deleteRecipeImage: (url: string | null) => deleteRecipeImage(url) }));
 vi.mock("@/services/recipe-search", () => ({
   findRecipeIdsMatching: (term: string) => findRecipeIdsMatching(term),
 }));
@@ -128,7 +130,7 @@ describe("createRecipe", () => {
 describe("updateRecipe", () => {
   it("whenUpdate_givenExistingRecipe_thenReplacesChildrenBeforeCreatingNewOnes", async () => {
     // Given
-    prisma.recipe.findUnique.mockResolvedValue({ id: RECIPE_ID });
+    prisma.recipe.findUnique.mockResolvedValue({ imageUrl: null });
     prisma.recipe.update.mockResolvedValue(recipeDetailRow());
     // When
     const result = await service.updateRecipe(RECIPE_ID, recipeRequest());
@@ -149,9 +151,49 @@ describe("updateRecipe", () => {
     expect(prisma.step.deleteMany).not.toHaveBeenCalled();
     expect(prisma.recipe.update).not.toHaveBeenCalled();
   });
+
+  it.each([null, "https://abc123.public.blob.vercel-storage.com/recipes/nueva.jpg"])(
+    "whenUpdate_givenDifferentImage_thenDeletesPreviousOneAfterUpdating (%s)",
+    async (imageUrl) => {
+      prisma.recipe.findUnique.mockResolvedValue({ imageUrl: OWN_IMAGE_URL });
+      prisma.recipe.update.mockResolvedValue(recipeDetailRow());
+
+      await service.updateRecipe(RECIPE_ID, recipeRequest({ imageUrl }));
+
+      expect(deleteRecipeImage).toHaveBeenCalledWith(OWN_IMAGE_URL);
+      const updateOrder = prisma.recipe.update.mock.invocationCallOrder[0];
+      expect(updateOrder).toBeLessThan(deleteRecipeImage.mock.invocationCallOrder[0]);
+    },
+  );
+
+  it("whenUpdate_givenSameImage_thenKeepsIt", async () => {
+    prisma.recipe.findUnique.mockResolvedValue({ imageUrl: OWN_IMAGE_URL });
+    prisma.recipe.update.mockResolvedValue(recipeDetailRow());
+
+    await service.updateRecipe(RECIPE_ID, recipeRequest({ imageUrl: OWN_IMAGE_URL }));
+
+    expect(deleteRecipeImage).not.toHaveBeenCalled();
+  });
+
+  it("whenUpdate_givenTransactionFailure_thenKeepsPreviousImage", async () => {
+    prisma.recipe.findUnique.mockResolvedValue({ imageUrl: OWN_IMAGE_URL });
+    prisma.recipe.update.mockRejectedValueOnce(new Error("fk"));
+
+    await expect(service.updateRecipe(RECIPE_ID, recipeRequest())).rejects.toThrow("fk");
+    expect(deleteRecipeImage).not.toHaveBeenCalled();
+  });
 });
 
 describe("deleteRecipe", () => {
+  it("whenDelete_givenRecipeWithImage_thenDeletesImage", async () => {
+    prisma.recipe.findUnique.mockResolvedValue({ imageUrl: OWN_IMAGE_URL });
+    prisma.recipe.deleteMany.mockResolvedValue({ count: 1 });
+
+    await service.deleteRecipe(RECIPE_ID);
+
+    expect(deleteRecipeImage).toHaveBeenCalledWith(OWN_IMAGE_URL);
+  });
+
   it("whenDelete_givenExistingRecipe_thenDeletesById", async () => {
     prisma.recipe.deleteMany.mockResolvedValue({ count: 1 });
 
@@ -161,8 +203,10 @@ describe("deleteRecipe", () => {
   });
 
   it("whenDelete_givenMissingRecipe_thenThrowsNotFound", async () => {
+    prisma.recipe.findUnique.mockResolvedValue(null);
     prisma.recipe.deleteMany.mockResolvedValue({ count: 0 });
 
     await expect(service.deleteRecipe(RECIPE_ID)).rejects.toBeInstanceOf(NotFoundError);
+    expect(deleteRecipeImage).not.toHaveBeenCalled();
   });
 });
