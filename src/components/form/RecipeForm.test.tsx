@@ -46,6 +46,14 @@ async function pickPhoto() {
   await userEvent.upload(screen.getByLabelText("Elegir foto"), imageFile(undefined, "original.jpg"));
 }
 
+function cameraInput(): HTMLInputElement {
+  return screen.getByLabelText("Hacer foto con la cámara");
+}
+
+async function takePhoto() {
+  await userEvent.upload(cameraInput(), imageFile(undefined, "camara.jpg"));
+}
+
 function previewSrc(): string | null | undefined {
   return screen.queryByAltText("Vista previa de la foto")?.getAttribute("src");
 }
@@ -170,7 +178,7 @@ describe("RecipeForm photo", () => {
     await pickPhoto();
 
     expect(previewSrc()).toBe("blob:preview");
-    expect(screen.getByRole("button", { name: "Cambiar foto" })).toBeTruthy();
+    expect(screen.getByText("Cambiar foto")).toBeTruthy();
     expect(uploadImage).not.toHaveBeenCalled();
   });
 
@@ -248,5 +256,50 @@ describe("RecipeForm photo", () => {
     await pickPhoto();
 
     expect((screen.getByRole("button", { name: "Crear receta" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("whenRender_givenPhotoField_thenOnlyCameraInputHasCapture", () => {
+    renderForm();
+
+    expect(cameraInput().getAttribute("capture")).toBe("environment");
+    expect(screen.getByLabelText("Elegir foto").hasAttribute("capture")).toBe(false);
+  });
+
+  it("whenRender_givenNoPhoto_thenGalleryLabelOnlyOnTouchAndAddLabelOnlyOnMouse", () => {
+    renderForm();
+
+    expect(screen.getByText("Elegir de la galería").className).toBe("hidden pointer-coarse:inline");
+    expect(screen.getByText("Añadir foto").className).toBe("pointer-coarse:hidden");
+  });
+
+  it("whenTakePhoto_givenCameraImage_thenPreviewsWithoutUploading", async () => {
+    renderForm();
+
+    await takePhoto();
+
+    expect(resizeImage).toHaveBeenCalledWith(expect.objectContaining({ name: "camara.jpg" }));
+    expect(previewSrc()).toBe("blob:preview");
+    expect(uploadImage).not.toHaveBeenCalled();
+  });
+
+  it("whenClickTakePhoto_givenCameraButton_thenOpensCameraInput", async () => {
+    renderForm();
+    const openCamera = vi.spyOn(cameraInput(), "click");
+    const openGallery = vi.spyOn(screen.getByLabelText("Elegir foto"), "click");
+
+    await userEvent.click(screen.getByRole("button", { name: "Hacer foto" }));
+
+    expect(openCamera).toHaveBeenCalledTimes(1);
+    expect(openGallery).not.toHaveBeenCalled();
+  });
+
+  it("whenTakePhoto_givenStillPreparing_thenBothPhotoButtonsDisabled", async () => {
+    resizeImage.mockReturnValue(new Promise(() => {}));
+    renderForm();
+
+    await takePhoto();
+
+    expect((screen.getByRole("button", { name: "Hacer foto" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Preparando…" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

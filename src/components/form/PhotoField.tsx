@@ -11,11 +11,12 @@ type Props = {
   onRemove: () => void;
 };
 
-const BUTTON_CLASS = "h-14 rounded-full border px-6 font-semibold disabled:opacity-60";
+const BUTTON_CLASS = "h-14 rounded-full border px-4 font-semibold sm:px-6 disabled:opacity-60";
 
 /** Foto de la receta: se elige de la galería o se hace con la cámara. Se sube al guardar. */
 export function PhotoField({ previewUrl, preparing, disabled, errors, onPick, onRemove }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const locked = disabled || preparing;
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -38,9 +39,15 @@ export function PhotoField({ previewUrl, preparing, disabled, errors, onPick, on
         </div>
       )}
       <input ref={inputRef} type="file" accept="image/*" aria-label="Elegir foto" onChange={onFileChange} disabled={locked} className="hidden" />
-      <div className="flex flex-wrap gap-3">
+      {/* Input aparte: con `capture` se abre la cámara y ya no se puede elegir de la galería. */}
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" aria-label="Hacer foto con la cámara" onChange={onFileChange} disabled={locked} className="hidden" />
+      <div className="flex flex-wrap gap-2 sm:gap-3">
+        {/* Solo en táctiles: en ordenador `capture` se ignora y abriría el mismo explorador. */}
+        <button type="button" disabled={locked} onClick={() => cameraRef.current?.click()} className={`${BUTTON_CLASS} hidden border-line bg-surface pointer-coarse:block`}>
+          Hacer foto
+        </button>
         <button type="button" disabled={locked} onClick={() => inputRef.current?.click()} className={`${BUTTON_CLASS} border-line bg-surface`}>
-          {preparing ? "Preparando…" : previewUrl ? "Cambiar foto" : "Añadir foto"}
+          {preparing ? "Preparando…" : <PickLabel hasPhoto={Boolean(previewUrl)} />}
         </button>
         {previewUrl && (
           <button type="button" disabled={locked} onClick={onRemove} className={`${BUTTON_CLASS} border-clay/50 text-clay`}>
@@ -52,5 +59,15 @@ export function PhotoField({ previewUrl, preparing, disabled, errors, onPick, on
         <FieldError id="photo-error" messages={errors} />
       </div>
     </div>
+  );
+}
+
+/** En táctiles convive con «Hacer foto», así que dice de dónde sale la foto. */
+function PickLabel({ hasPhoto }: { hasPhoto: boolean }) {
+  return (
+    <>
+      <span className="pointer-coarse:hidden">{hasPhoto ? "Cambiar foto" : "Añadir foto"}</span>
+      <span className="hidden pointer-coarse:inline">Elegir de la galería</span>
+    </>
   );
 }
