@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { IconCheck, IconChevronLeft, IconChevronRight, IconClose } from "@/components/icons";
 import { MachineSettings } from "@/components/MachineSettings";
+import { StepIngredients } from "@/components/StepIngredients";
 import { StepProgress } from "@/components/StepProgress";
 import { StepTimer } from "@/components/StepTimer";
 import { useSwipe } from "@/hooks/useSwipe";
@@ -81,6 +82,7 @@ export function StepViewer({ recipeId, title, steps }: Props) {
             <p className="max-w-[28ch] text-[1.6rem] leading-snug font-medium text-pretty md:text-[2.1rem]">
               {step.description}
             </p>
+            <StepIngredients ingredients={step.ingredients} />
           </div>
           <div className="flex flex-col gap-4 lg:pt-6">
             <MachineSettings step={step} />

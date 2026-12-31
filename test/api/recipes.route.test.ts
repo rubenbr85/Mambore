@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UnauthorizedError } from "@/lib/auth/require-editor";
 import { NotFoundError } from "@/lib/http/errors";
-import { RECIPE_ID, recipeRequest } from "../factories";
+import { RECIPE_ID, recipeRequest, stepRequest } from "../factories";
 import { jsonRequest, rawRequest, recipeContext } from "./route-helpers";
 
 const requireEditor = vi.fn();
@@ -99,6 +99,18 @@ describe("POST /api/recipes", () => {
     const response = await collection.POST(jsonRequest("/api/recipes", "POST", { title: "" }));
 
     expect(response.status).toBe(400);
+    expect(service.createRecipe).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/recipes step ingredients", () => {
+  it("whenPost_givenUnknownIngredientPosition_then400OnStepsField", async () => {
+    const body = recipeRequest({ steps: [{ ...stepRequest(1), ingredientPositions: [2] }] });
+
+    const response = await collection.POST(jsonRequest("/api/recipes", "POST", body));
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.details.fieldErrors.steps).toHaveLength(1);
     expect(service.createRecipe).not.toHaveBeenCalled();
   });
 });

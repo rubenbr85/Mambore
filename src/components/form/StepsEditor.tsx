@@ -3,12 +3,19 @@
 import { IconChevronDown, IconChevronUp, IconPlus, IconTrash } from "@/components/icons";
 import { Field, FieldError, FormSection, TextArea, TextInput } from "@/components/form/fields";
 import { NumberStepper } from "@/components/form/NumberStepper";
-import { emptyStep, moveStep, type StepFormItem } from "@/lib/recipe-form";
+import { StepIngredientsPicker } from "@/components/form/StepIngredientsPicker";
+import { emptyStep, moveStep, type IngredientFormItem, type StepFormItem } from "@/lib/recipe-form";
 
-type Props = { items: StepFormItem[]; errors?: string[]; onChange: (items: StepFormItem[]) => void };
+type Props = {
+  items: StepFormItem[];
+  ingredients: IngredientFormItem[];
+  errors?: string[];
+  onChange: (items: StepFormItem[]) => void;
+};
 
 type StepCardProps = {
   step: StepFormItem;
+  ingredients: IngredientFormItem[];
   index: number;
   total: number;
   onUpdate: (patch: Partial<StepFormItem>) => void;
@@ -18,7 +25,7 @@ type StepCardProps = {
 
 const ICON_BUTTON = "flex h-11 w-11 items-center justify-center rounded-full text-muted active:bg-surface disabled:opacity-30";
 
-function StepCardHeader({ index, total, onMove, onRemove }: Omit<StepCardProps, "step" | "onUpdate">) {
+function StepCardHeader({ index, total, onMove, onRemove }: Omit<StepCardProps, "step" | "ingredients" | "onUpdate">) {
   return (
     <div className="flex items-center gap-1">
       <span className="font-display text-4xl font-extrabold text-terracotta tabular-nums">{index + 1}</span>
@@ -52,7 +59,7 @@ function TimeFields({ step, onUpdate }: { step: StepFormItem; onUpdate: (patch: 
   );
 }
 
-function StepCard({ step, index, total, onUpdate, onMove, onRemove }: StepCardProps) {
+function StepCard({ step, ingredients, index, total, onUpdate, onMove, onRemove }: StepCardProps) {
   const id = (field: string) => `${field}-${step.key}`;
   return (
     <li className="flex flex-col gap-5 rounded-[28px] bg-surface-sunk p-5">
@@ -60,6 +67,7 @@ function StepCard({ step, index, total, onUpdate, onMove, onRemove }: StepCardPr
       <Field id={id("description")} label="Qué hay que hacer">
         <TextArea id={id("description")} value={step.description} onChange={(event) => onUpdate({ description: event.target.value })} placeholder="Añade la cebolla y sofríe" />
       </Field>
+      <StepIngredientsPicker ingredients={ingredients} selectedKeys={step.ingredientKeys} onChange={(ingredientKeys) => onUpdate({ ingredientKeys })} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id={id("jar")} label="Jarra">
           <TextInput id={id("jar")} value={step.jar} onChange={(event) => onUpdate({ jar: event.target.value })} placeholder="Principal" />
@@ -81,7 +89,7 @@ function StepCard({ step, index, total, onUpdate, onMove, onRemove }: StepCardPr
 }
 
 /** Pasos en orden: el número de cada paso es su posición en la lista. */
-export function StepsEditor({ items, errors, onChange }: Props) {
+export function StepsEditor({ items, ingredients, errors, onChange }: Props) {
   const update = (index: number, patch: Partial<StepFormItem>) =>
     onChange(items.map((item, position) => (position === index ? { ...item, ...patch } : item)));
 
@@ -92,6 +100,7 @@ export function StepsEditor({ items, errors, onChange }: Props) {
           <StepCard
             key={step.key}
             step={step}
+            ingredients={ingredients}
             index={index}
             total={items.length}
             onUpdate={(patch) => update(index, patch)}

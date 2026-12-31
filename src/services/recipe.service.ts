@@ -7,9 +7,11 @@ import { deleteRecipeImage } from "@/services/image.service";
 import { findRecipeIdsMatching } from "@/services/recipe-search";
 import {
   buildIngredientRows,
+  buildStepIngredientRows,
   buildStepRows,
   toRecipeDetail,
   toRecipeListItem,
+  type RecipeDetailRow,
 } from "@/services/recipe.mapper";
 import type { RecipeDetail, RecipeListItem } from "@/types/recipe";
 
@@ -25,10 +27,15 @@ const listSelect = {
   difficulty: difficultySelect,
 } as const;
 
+/** Ingredientes de un paso, en el orden en que aparecen en la receta. */
+export const stepInclude = {
+  ingredients: { select: { ingredient: true }, orderBy: { ingredient: { position: "asc" } } },
+} as const;
+
 const detailInclude = {
   difficulty: difficultySelect,
   ingredients: { orderBy: { position: "asc" } },
-  steps: { orderBy: { stepNumber: "asc" } },
+  steps: { orderBy: { stepNumber: "asc" }, include: stepInclude },
 } as const;
 
 /** Listado ligero (sin ingredientes ni pasos), con búsqueda y filtros opcionales. */
@@ -73,15 +80,34 @@ function recipeFields(request: CreateRecipeRequest) {
   };
 }
 
-/** Crea receta, ingredientes y pasos en una sola operación. */
+/** Datos de la receta con sus ingredientes y pasos anidados (sin relacionar aún). */
+function recipeData(request: CreateRecipeRequest) {
+  return {
+    ...recipeFields(request),
+    ingredients: { createMany: { data: buildIngredientRows(request.ingredients) } },
+    steps: { createMany: { data: buildStepRows(request.steps) } },
+  };
+}
+
+/** Relaciona pasos e ingredientes ya guardados y devuelve la receta con esas relaciones. */
+async function linkStepIngredients(
+  tx: Prisma.TransactionClient,
+  saved: RecipeDetailRow,
+  request: CreateRecipeRequest,
+): Promise<RecipeDetailRow> {
+  const links = buildStepIngredientRows(request.steps, saved);
+  if (links.length === 0) {
+    return saved;
+  }
+  await tx.stepIngredient.createMany({ data: links });
+  return tx.recipe.findUniqueOrThrow({ where: { id: saved.id }, include: detailInclude });
+}
+
+/** Crea receta, ingredientes, pasos y sus relaciones en una transacción. */
 export async function createRecipe(request: CreateRecipeRequest): Promise<RecipeDetail> {
-  const row = await prisma.recipe.create({
-    data: {
-      ...recipeFields(request),
-      ingredients: { createMany: { data: buildIngredientRows(request.ingredients) } },
-      steps: { createMany: { data: buildStepRows(request.steps) } },
-    },
-    include: detailInclude,
+  const row = await prisma.$transaction(async (tx) => {
+    const created = await tx.recipe.create({ data: recipeData(request), include: detailInclude });
+    return linkStepIngredients(tx, created, request);
   });
   return toRecipeDetail(row);
 }
@@ -101,14 +127,10 @@ export async function updateRecipe(id: string, request: CreateRecipeRequest): Pr
     await tx.step.deleteMany({ where: { recipeId: id } });
     const updated = await tx.recipe.update({
       where: { id },
-      data: {
-        ...recipeFields(request),
-        ingredients: { createMany: { data: buildIngredientRows(request.ingredients) } },
-        steps: { createMany: { data: buildStepRows(request.steps) } },
-      },
+      data: recipeData(request),
       include: detailInclude,
     });
-    return { row: updated, previousImageUrl: previous.imageUrl };
+    return { row: await linkStepIngredients(tx, updated, request), previousImageUrl: previous.imageUrl };
   });
   if (previousImageUrl !== request.imageUrl) {
     await deleteRecipeImage(previousImageUrl);

@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { NotFoundError } from "@/lib/http/errors";
 import type { CreateStepRequest, UpdateStepRequest } from "@/lib/validation/step.schema";
-import { assertRecipeExists } from "@/services/recipe.service";
+import { assertRecipeExists, stepInclude } from "@/services/recipe.service";
 import { toStepDto } from "@/services/recipe.mapper";
 import { resolveInsertPosition, resolveMovePosition } from "@/services/step-ordering";
 import type { StepDto } from "@/types/recipe";
@@ -40,7 +40,7 @@ export async function createStep(recipeId: string, request: CreateStepRequest): 
     const count = await tx.step.count({ where: { recipeId } });
     const position = resolveInsertPosition(stepNumber, count);
     await shiftSteps(tx, recipeId, position, 1);
-    return tx.step.create({ data: { ...fields, recipeId, stepNumber: position } });
+    return tx.step.create({ data: { ...fields, recipeId, stepNumber: position }, include: stepInclude });
   });
   return toStepDto(row);
 }
@@ -76,7 +76,11 @@ export async function updateStep(recipeId: string, stepId: string, request: Upda
   const row = await prisma.$transaction(async (tx) => {
     const step = await findStepOrThrow(tx, recipeId, stepId);
     const finalNumber = stepNumber === undefined ? step.stepNumber : await moveStep(tx, step, stepNumber);
-    return tx.step.update({ where: { id: stepId }, data: { ...fields, stepNumber: finalNumber } });
+    return tx.step.update({
+      where: { id: stepId },
+      data: { ...fields, stepNumber: finalNumber },
+      include: stepInclude,
+    });
   });
   return toStepDto(row);
 }

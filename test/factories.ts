@@ -1,6 +1,7 @@
 // Factorías de datos de prueba compartidas por los tests.
 import type { CreateRecipeRequest } from "@/lib/validation/recipe.schema";
 import type { CreateStepRequest, RecipeStepRequest } from "@/lib/validation/step.schema";
+import type { IngredientDto } from "@/types/recipe";
 import type { RecipeDetailRow, RecipeListRow, StepRow } from "@/services/recipe.mapper";
 
 export const RECIPE_ID = "11111111-1111-4111-8111-111111111111";
@@ -22,7 +23,12 @@ export function stepRequest(stepNumber: number, description = `Paso ${stepNumber
     temperature: null,
     power: null,
     timeSeconds: null,
+    ingredientPositions: [],
   };
+}
+
+export function ingredientRow(position = 1, rawText = "500 g de calabaza"): IngredientDto {
+  return { id: `ing-${position}`, rawText, normalized: null, position };
 }
 
 export function recipeRequest(overrides: Partial<CreateRecipeRequest> = {}): CreateRecipeRequest {
@@ -51,6 +57,7 @@ export function stepRow(stepNumber = 1, overrides: Partial<StepRow> = {}): StepR
     temperature: 100,
     power: 8,
     timeSeconds: 300,
+    ingredients: [],
     ...overrides,
   };
 }

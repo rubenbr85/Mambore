@@ -21,7 +21,17 @@ describe("recipeStepSchema", () => {
       temperature: null,
       power: 8,
       timeSeconds: 10,
+      ingredientPositions: [],
     });
+  });
+
+  it("whenParse_givenRepeatedIngredientPositions_thenKeepsEachOnce", () => {
+    const result = recipeStepSchema.parse(validStep({ ingredientPositions: [2, 1, 2] }));
+    expect(result.ingredientPositions).toEqual([2, 1]);
+  });
+
+  it.each([0, -1, 1.5, "1"])("whenParse_givenInvalidIngredientPosition%s_thenRejected", (position) => {
+    expect(recipeStepSchema.safeParse(validStep({ ingredientPositions: [position] })).success).toBe(false);
   });
 
   it.each([0, 12])("whenParse_givenSpeedAndPowerAtLimit%s_thenAccepted", (value) => {

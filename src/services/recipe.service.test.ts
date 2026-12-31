@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NotFoundError } from "@/lib/http/errors";
-import { OWN_IMAGE_URL, RECIPE_ID, recipeDetailRow, recipeListRow, recipeRequest, stepRequest } from "../../test/factories";
+import { OWN_IMAGE_URL, RECIPE_ID, STEP_ID, ingredientRow, recipeDetailRow, recipeListRow, recipeRequest, stepRequest, stepRow } from "../../test/factories";
 import { createPrismaMock } from "../../test/prisma-mock";
 
 const prisma = createPrismaMock();
@@ -14,6 +14,14 @@ vi.mock("@/services/recipe-search", () => ({
 }));
 
 const service = await import("@/services/recipe.service");
+
+const LINKED_REQUEST = recipeRequest({ steps: [{ ...stepRequest(1), ingredientPositions: [1] }] });
+const LINK = { stepId: STEP_ID, ingredientId: "ing-1" };
+
+/** Receta tal y como se relee después de relacionar el paso con su ingrediente. */
+function linkedDetailRow() {
+  return recipeDetailRow({ steps: [stepRow(1, { ingredients: [{ ingredient: ingredientRow() }] })] });
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -92,7 +100,8 @@ describe("getRecipeById", () => {
     expect(result.id).toBe(RECIPE_ID);
     expect(result.steps).toHaveLength(1);
     const include = prisma.recipe.findUnique.mock.calls[0][0].include;
-    expect(include.steps).toEqual({ orderBy: { stepNumber: "asc" } });
+    expect(include.steps).toEqual({ orderBy: { stepNumber: "asc" }, include: service.stepInclude });
+    expect(service.stepInclude.ingredients.orderBy).toEqual({ ingredient: { position: "asc" } });
     expect(include.ingredients).toEqual({ orderBy: { position: "asc" } });
   });
 
@@ -120,6 +129,27 @@ describe("createRecipe", () => {
     expect(data.steps.createMany.data.map((s: { stepNumber: number }) => s.stepNumber)).toEqual([1, 2]);
   });
 
+  it("whenCreate_givenStepWithIngredients_thenLinksThemAndReturnsThem", async () => {
+    // Given
+    prisma.recipe.create.mockResolvedValue(recipeDetailRow());
+    prisma.recipe.findUniqueOrThrow.mockResolvedValue(linkedDetailRow());
+    // When
+    const result = await service.createRecipe(LINKED_REQUEST);
+    // Then
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.stepIngredient.createMany).toHaveBeenCalledWith({ data: [LINK] });
+    expect(result.steps[0].ingredients).toEqual([ingredientRow()]);
+  });
+
+  it("whenCreate_givenStepsWithoutIngredients_thenNoLinksNorReread", async () => {
+    prisma.recipe.create.mockResolvedValue(recipeDetailRow());
+
+    await service.createRecipe(recipeRequest());
+
+    expect(prisma.stepIngredient.createMany).not.toHaveBeenCalled();
+    expect(prisma.recipe.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
   it("whenCreate_givenDatabaseError_thenPropagates", async () => {
     prisma.recipe.create.mockRejectedValue(new Error("fk"));
 
@@ -143,10 +173,26 @@ describe("updateRecipe", () => {
     expect(deleteOrder).toBeLessThan(prisma.recipe.update.mock.invocationCallOrder[0]);
   });
 
+  it("whenUpdate_givenStepWithIngredients_thenLinksNewRowsAfterReplacing", async () => {
+    // Given
+    prisma.recipe.findUnique.mockResolvedValue({ imageUrl: null });
+    prisma.recipe.update.mockResolvedValue(recipeDetailRow());
+    prisma.recipe.findUniqueOrThrow.mockResolvedValue(linkedDetailRow());
+    // When
+    const result = await service.updateRecipe(RECIPE_ID, LINKED_REQUEST);
+    // Then
+    expect(prisma.stepIngredient.createMany).toHaveBeenCalledWith({ data: [LINK] });
+    expect(prisma.recipe.update.mock.invocationCallOrder[0]).toBeLessThan(
+      prisma.stepIngredient.createMany.mock.invocationCallOrder[0],
+    );
+    expect(result.steps[0].ingredients).toEqual([ingredientRow()]);
+  });
+
   it("whenUpdate_givenMissingRecipe_thenThrowsNotFoundAndWritesNothing", async () => {
     prisma.recipe.findUnique.mockResolvedValue(null);
 
-    await expect(service.updateRecipe(RECIPE_ID, recipeRequest())).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.updateRecipe(RECIPE_ID, LINKED_REQUEST)).rejects.toBeInstanceOf(NotFoundError);
+    expect(prisma.stepIngredient.createMany).not.toHaveBeenCalled();
     expect(prisma.ingredient.deleteMany).not.toHaveBeenCalled();
     expect(prisma.step.deleteMany).not.toHaveBeenCalled();
     expect(prisma.recipe.update).not.toHaveBeenCalled();

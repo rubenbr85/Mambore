@@ -1,7 +1,7 @@
 // Estado del formulario de receta y conversión a/desde la API. Funciones puras.
 // En el formulario todo es texto (inputs); el payload lleva números o null.
 import type { CreateRecipeRequest } from "@/lib/validation/recipe.schema";
-import type { RecipeDetail, StepDto } from "@/types/recipe";
+import type { IngredientDto, RecipeDetail, StepDto } from "@/types/recipe";
 
 export type IngredientFormItem = { key: string; rawText: string; normalized: string };
 
@@ -15,6 +15,8 @@ export type StepFormItem = {
   power: string;
   minutes: string;
   seconds: string;
+  /** `key` de los ingredientes del paso: siguen valiendo aunque se reordene la lista. */
+  ingredientKeys: string[];
 };
 
 export type RecipeFormState = {
@@ -28,12 +30,16 @@ export type RecipeFormState = {
   steps: StepFormItem[];
 };
 
+// El estado inicial se crea en el servidor y las filas añadidas, en el navegador. Cada uno
+// tiene su contador, así que el prefijo evita que dos ingredientes compartan clave.
+const KEY_PREFIX = typeof window === "undefined" ? "s" : "c";
+
 let keyCounter = 0;
 
 /** Clave estable para listas editables de React. */
 export function newKey(): string {
   keyCounter += 1;
-  return `k${keyCounter}`;
+  return `${KEY_PREFIX}${keyCounter}`;
 }
 
 export function emptyIngredient(): IngredientFormItem {
@@ -51,6 +57,7 @@ export function emptyStep(): StepFormItem {
     power: "",
     minutes: "",
     seconds: "",
+    ingredientKeys: [],
   };
 }
 
@@ -92,7 +99,22 @@ function textOrNull(value: string): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
-function toStepPayload(step: StepFormItem, index: number) {
+/** Ingredientes con texto: los únicos que se guardan y se pueden relacionar con un paso. */
+export function writtenIngredients(items: IngredientFormItem[]): IngredientFormItem[] {
+  return items.filter((item) => item.rawText.trim() !== "");
+}
+
+/** Marca o desmarca un ingrediente en un paso. */
+export function toggleIngredientKey(keys: string[], key: string): string[] {
+  return keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key];
+}
+
+/** Posiciones (1..n) de los ingredientes del paso; los borrados o vacíos ya no están en la lista. */
+function toIngredientPositions(step: StepFormItem, ingredients: IngredientFormItem[]): number[] {
+  return ingredients.flatMap((item, index) => (step.ingredientKeys.includes(item.key) ? [index + 1] : []));
+}
+
+function toStepPayload(step: StepFormItem, index: number, ingredients: IngredientFormItem[]) {
   return {
     stepNumber: index + 1,
     description: step.description.trim(),
@@ -102,6 +124,7 @@ function toStepPayload(step: StepFormItem, index: number) {
     temperature: parseOptionalInt(step.temperature),
     power: parseOptionalInt(step.power),
     timeSeconds: toTotalSeconds(step.minutes, step.seconds),
+    ingredientPositions: toIngredientPositions(step, ingredients),
   };
 }
 
@@ -110,9 +133,7 @@ function toStepPayload(step: StepFormItem, index: number) {
  * descartan; los pasos se numeran por su orden en la lista.
  */
 export function toRecipePayload(state: RecipeFormState): CreateRecipeRequest {
-  const ingredients = state.ingredients
-    .filter((item) => item.rawText.trim() !== "")
-    .map((item) => ({ rawText: item.rawText.trim(), normalized: textOrNull(item.normalized) }));
+  const ingredients = writtenIngredients(state.ingredients);
   return {
     title: state.title.trim(),
     description: state.description.trim(),
@@ -120,8 +141,11 @@ export function toRecipePayload(state: RecipeFormState): CreateRecipeRequest {
     referenceUrl: textOrNull(state.referenceUrl),
     difficultyId: parseOptionalInt(state.difficultyId) ?? 0,
     totalTimeMinutes: parseOptionalInt(state.totalTimeMinutes) ?? 0,
-    ingredients,
-    steps: state.steps.map(toStepPayload),
+    ingredients: ingredients.map((item) => ({
+      rawText: item.rawText.trim(),
+      normalized: textOrNull(item.normalized),
+    })),
+    steps: state.steps.map((step, index) => toStepPayload(step, index, ingredients)),
   };
 }
 
@@ -129,7 +153,17 @@ function numberText(value: number | null): string {
   return value === null ? "" : String(value);
 }
 
-function toStepFormItem(step: StepDto): StepFormItem {
+function toIngredientFormItem(ingredient: IngredientDto): IngredientFormItem {
+  return { key: newKey(), rawText: ingredient.rawText, normalized: ingredient.normalized ?? "" };
+}
+
+/** `items` son los ingredientes de la receta ya convertidos, en el mismo orden que `ingredients`. */
+function toIngredientKeys(step: StepDto, ingredients: IngredientDto[], items: IngredientFormItem[]): string[] {
+  const isUsed = (id: string) => step.ingredients.some((ingredient) => ingredient.id === id);
+  return items.filter((_, index) => isUsed(ingredients[index].id)).map((item) => item.key);
+}
+
+function toStepFormItem(step: StepDto, ingredientKeys: string[]): StepFormItem {
   const time = step.timeSeconds;
   return {
     key: newKey(),
@@ -141,11 +175,13 @@ function toStepFormItem(step: StepDto): StepFormItem {
     power: numberText(step.power),
     minutes: time === null ? "" : String(Math.floor(time / 60)),
     seconds: time === null ? "" : String(time % 60),
+    ingredientKeys,
   };
 }
 
 /** Receta de la API → estado editable del formulario. */
 export function toFormState(detail: RecipeDetail): RecipeFormState {
+  const ingredients = detail.ingredients.map(toIngredientFormItem);
   return {
     title: detail.title,
     description: detail.description,
@@ -153,12 +189,8 @@ export function toFormState(detail: RecipeDetail): RecipeFormState {
     referenceUrl: detail.referenceUrl ?? "",
     difficultyId: String(detail.difficulty.id),
     totalTimeMinutes: String(detail.totalTimeMinutes),
-    ingredients: detail.ingredients.map((item) => ({
-      key: newKey(),
-      rawText: item.rawText,
-      normalized: item.normalized ?? "",
-    })),
-    steps: detail.steps.map(toStepFormItem),
+    ingredients,
+    steps: detail.steps.map((step) => toStepFormItem(step, toIngredientKeys(step, detail.ingredients, ingredients))),
   };
 }
 

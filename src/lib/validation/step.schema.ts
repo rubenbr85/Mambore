@@ -24,9 +24,19 @@ export const stepFieldsSchema = z.object({
 
 export const stepNumberSchema = z.int().min(1, "stepNumber debe ser >= 1");
 
+/**
+ * Ingredientes del paso: posiciones (1..n) en la lista `ingredients` de la misma
+ * petición. No son ids porque el PUT de receta recrea los ingredientes.
+ */
+const ingredientPositionsSchema = z
+  .array(z.int().min(1))
+  .default([])
+  .transform((positions) => [...new Set(positions)]);
+
 /** Paso dentro de una receta completa (POST/PUT de receta). */
 export const recipeStepSchema = stepFieldsSchema.extend({
   stepNumber: stepNumberSchema,
+  ingredientPositions: ingredientPositionsSchema,
 });
 
 /** POST /api/recipes/[id]/steps. Sin stepNumber se añade al final. */

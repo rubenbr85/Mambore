@@ -71,7 +71,7 @@ npm run dev                 # http://localhost:3000
 |---|---|
 | `/` | Buscador (sin tildes), filtros por dificultad y tiempo, rejilla de recetas |
 | `/recipes/{id}` | Foto, dificultad, tiempo, ingredientes marcables y botón **Empezar receta** |
-| `/recipes/{id}/cook` | **Modo guiado** a pantalla completa: paso grande, jarra, cuchilla, velocidad, temperatura, potencia, temporizador con aviso sonoro y vibración, pantalla siempre encendida, deslizar o flechas para cambiar de paso |
+| `/recipes/{id}/cook` | **Modo guiado** a pantalla completa: paso grande, sus ingredientes (si los tiene relacionados), jarra, cuchilla, velocidad, temperatura, potencia, temporizador con aviso sonoro y vibración, pantalla siempre encendida, deslizar o flechas para cambiar de paso |
 | `/recipes/new`, `/recipes/{id}/edit` | Formulario de receta (solo editores) |
 | `/login` | Entrar con Google / cuenta |
 
@@ -107,6 +107,10 @@ Lectura pública; escritura solo para editores (401 si no hay sesión autorizada
 | `POST /api/images` | Sube una foto (multipart, campo `file`; JPEG, PNG o WebP, máx. 4 MB) y devuelve `{ "url" }` para usarla en `imageUrl` (201) |
 | `GET /api/difficulties` | Tabla maestra de dificultades |
 
+En `POST` y `PUT` de receta, cada paso admite `ingredientPositions` (opcional): las posiciones 1..n
+de sus ingredientes en la lista `ingredients` de esa misma petición. En las respuestas, cada paso
+trae `ingredients` con los ingredientes relacionados. Los endpoints de un solo paso no cambian esa relación.
+
 Los pasos de una receta siempre quedan numerados 1..n sin huecos. Validaciones: `speed` y `power`
 0-12, `timeSeconds` ≥ 0, `stepNumber` ≥ 1. Errores con el formato
 `{ "error": { "code", "message", "details"? } }` (400 / 401 / 404 / 500).
@@ -122,7 +126,8 @@ POST /api/recipes
   "totalTimeMinutes": 30,
   "ingredients": [{ "rawText": "500 g de calabaza", "normalized": "calabaza" }],
   "steps": [
-    { "stepNumber": 1, "description": "Trocear", "speed": 5, "timeSeconds": 10 },
+    { "stepNumber": 1, "description": "Trocear", "speed": 5, "timeSeconds": 10,
+      "ingredientPositions": [1] },
     { "stepNumber": 2, "description": "Cocinar", "jar": "Principal", "blade": "Picadora",
       "speed": 1, "temperature": 100, "power": 8, "timeSeconds": 1200 }
   ]
@@ -137,6 +142,7 @@ POST /api/recipes
 | `recipes` | Receta: título, descripción, imagen/URL de referencia opcionales, dificultad, tiempo total |
 | `ingredients` | Texto libre (`raw_text`), forma normalizada opcional y posición |
 | `steps` | Paso numerado (`step_number` único por receta) y configuración de máquina opcional: jarra, cuchilla, velocidad, temperatura, potencia, tiempo |
+| `step_ingredients` | Ingredientes relacionados con cada paso (opcional) |
 | `allowed_editors` | Lista blanca de emails de Google |
 
 La extensión `unaccent` queda activada para que la búsqueda ignore tildes.

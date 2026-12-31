@@ -41,12 +41,13 @@ model Recipe {
 }
 
 model Ingredient {
-  id         String  @id @default(uuid()) @db.Uuid
-  recipeId   String  @map("recipe_id") @db.Uuid
-  recipe     Recipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
-  rawText    String  @map("raw_text")
+  id         String           @id @default(uuid()) @db.Uuid
+  recipeId   String           @map("recipe_id") @db.Uuid
+  recipe     Recipe           @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  rawText    String           @map("raw_text")
   normalized String?
   position   Int
+  steps      StepIngredient[]
 
   @@index([recipeId, position])
   @@map("ingredients")
@@ -55,20 +56,33 @@ model Ingredient {
 /// Paso guiado. La configuración de máquina es opcional: el importador
 /// no siempre la conoce y se completa a mano.
 model Step {
-  id          String  @id @default(uuid()) @db.Uuid
-  recipeId    String  @map("recipe_id") @db.Uuid
-  recipe      Recipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
-  stepNumber  Int     @map("step_number")
+  id          String           @id @default(uuid()) @db.Uuid
+  recipeId    String           @map("recipe_id") @db.Uuid
+  recipe      Recipe           @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  stepNumber  Int              @map("step_number")
   description String
   jar         String?
   blade       String?
   speed       Int?
   temperature Int?
   power       Int?
-  timeSeconds Int?    @map("time_seconds")
+  timeSeconds Int?             @map("time_seconds")
+  ingredients StepIngredient[]
 
   @@unique([recipeId, stepNumber])
   @@map("steps")
+}
+
+/// Ingredientes que se usan en un paso (opcional). Ambos son de la misma receta.
+model StepIngredient {
+  stepId       String     @map("step_id") @db.Uuid
+  step         Step       @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  ingredientId String     @map("ingredient_id") @db.Uuid
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@id([stepId, ingredientId])
+  @@index([ingredientId])
+  @@map("step_ingredients")
 }
 
 /// Lista blanca de cuentas Google que pueden crear/editar/importar recetas.
