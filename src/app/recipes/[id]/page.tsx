@@ -5,6 +5,7 @@ import { DifficultyBadge } from "@/components/DifficultyBadge";
 import { IconChevronLeft, IconClock, IconEdit, IconLink, IconPlay } from "@/components/icons";
 import { IngredientList } from "@/components/IngredientList";
 import { RecipeImage } from "@/components/RecipeImage";
+import { ShareRecipeButton } from "@/components/ShareRecipeButton";
 import { isEditor } from "@/lib/auth/session";
 import { getRecipe } from "@/lib/data/recipes";
 import { formatMinutes } from "@/lib/format";
@@ -66,9 +67,12 @@ function RecipeHeader({ recipe }: { recipe: RecipeDetail }) {
         <h1 className="font-display text-[2.1rem] leading-[1.05] font-bold tracking-tight text-balance md:text-5xl">
           {recipe.title}
         </h1>
-        <Suspense fallback={null}>
-          <EditLink id={recipe.id} />
-        </Suspense>
+        <div className="flex shrink-0 gap-2">
+          <ShareRecipeButton title={recipe.title} />
+          <Suspense fallback={null}>
+            <EditLink id={recipe.id} />
+          </Suspense>
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-lg">
         <DifficultyBadge difficulty={recipe.difficulty} />
