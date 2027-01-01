@@ -92,6 +92,9 @@ export const IconUser = (p: IconProps) => (
 export const IconLink = (p: IconProps) => (
   <Svg {...p}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></Svg>
 );
+export const IconShare = (p: IconProps) => (
+  <Svg {...p}><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4" /></Svg>
+);
 export const IconPot = (p: IconProps) => (
   <Svg {...p}><path d="M3 10h18M5 10v7a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-7M9 6c0-1 .7-2 0-3M12 6c0-1 .7-2 0-3M15 6c0-1 .7-2 0-3" /></Svg>
 );
