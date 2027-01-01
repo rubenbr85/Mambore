@@ -171,6 +171,53 @@ describe("RecipeForm", () => {
   });
 });
 
+describe("RecipeForm step ingredients", () => {
+  async function savedPositions(): Promise<number[]> {
+    await userEvent.click(screen.getByRole("button", { name: "Crear receta" }));
+    return saveRecipe.mock.calls[0][0].steps[0].ingredientPositions;
+  }
+
+  beforeEach(() => {
+    saveRecipe.mockResolvedValue({ ok: true, recipe: { id: "r1" } });
+  });
+
+  it("whenRender_givenNoWrittenIngredients_thenNoPicker", () => {
+    renderForm();
+
+    expect(screen.queryByRole("group", { name: /Ingredientes del paso/ })).toBeNull();
+  });
+
+  it("whenCheckIngredient_givenWrittenOne_thenPayloadLinksIt", async () => {
+    renderForm();
+    await fillMinimalRecipe();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "500 g de calabaza" }));
+
+    expect((screen.getByRole("checkbox", { name: "500 g de calabaza" }) as HTMLInputElement).checked).toBe(true);
+    expect(await savedPositions()).toEqual([1]);
+  });
+
+  it("whenUncheckIngredient_givenCheckedOne_thenPayloadDoesNotLinkIt", async () => {
+    renderForm();
+    await fillMinimalRecipe();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "500 g de calabaza" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "500 g de calabaza" }));
+
+    expect(await savedPositions()).toEqual([]);
+  });
+
+  it("whenRemoveIngredient_givenCheckedOne_thenPayloadDoesNotLinkIt", async () => {
+    renderForm();
+    await fillMinimalRecipe();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "500 g de calabaza" }));
+    await userEvent.click(screen.getByRole("button", { name: "Quitar ingrediente 1" }));
+
+    expect(await savedPositions()).toEqual([]);
+  });
+});
+
 describe("RecipeForm photo", () => {
   it("whenPickPhoto_givenReadableImage_thenPreviewsWithoutUploading", async () => {
     renderForm();

@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   buildIngredientRows,
+  buildStepIngredientRows,
   buildStepRows,
   toDifficultyDto,
   toRecipeDetail,
   toRecipeListItem,
   toStepDto,
 } from "@/services/recipe.mapper";
-import { RECIPE_ID, STEP_ID, recipeDetailRow, recipeListRow, stepRequest, stepRow } from "../../test/factories";
+import { RECIPE_ID, STEP_ID, ingredientRow, recipeDetailRow, recipeListRow, stepRequest, stepRow } from "../../test/factories";
 
 describe("toRecipeListItem", () => {
   it("whenMap_givenListRow_thenReturnsListFieldsOnly", () => {
@@ -62,7 +63,14 @@ describe("toStepDto", () => {
       temperature: 100,
       power: 8,
       timeSeconds: 300,
+      ingredients: [],
     });
+  });
+
+  it("whenMap_givenLinkedIngredients_thenFlattenedInOrder", () => {
+    const row = stepRow(1, { ingredients: [{ ingredient: ingredientRow(1, "1 cebolla") }, { ingredient: ingredientRow(2, "sal") }] });
+
+    expect(toStepDto(row).ingredients).toEqual([ingredientRow(1, "1 cebolla"), ingredientRow(2, "sal")]);
   });
 });
 
@@ -108,6 +116,12 @@ describe("buildStepRows", () => {
     ]);
   });
 
+  it("whenBuild_givenIngredientPositions_thenNotInStepRow", () => {
+    const rows = buildStepRows([{ ...stepRequest(1), ingredientPositions: [1] }]);
+
+    expect(rows[0]).not.toHaveProperty("ingredientPositions");
+  });
+
   it("whenBuild_givenSteps_thenDoesNotMutateInput", () => {
     const steps = [stepRequest(2), stepRequest(1)];
 
@@ -118,5 +132,38 @@ describe("buildStepRows", () => {
 
   it("whenBuild_givenEmptyList_thenEmptyRows", () => {
     expect(buildStepRows([])).toEqual([]);
+  });
+});
+
+describe("buildStepIngredientRows", () => {
+  const SAVED = {
+    ingredients: [{ id: "i2", position: 2 }, { id: "i1", position: 1 }],
+    steps: [{ id: "s1", stepNumber: 1 }, { id: "s2", stepNumber: 2 }],
+  };
+
+  it("whenBuild_givenUnorderedStepsWithGaps_thenLinksRenumberedSteps", () => {
+    // Given
+    const steps = [
+      { ...stepRequest(9), ingredientPositions: [2] },
+      { ...stepRequest(4), ingredientPositions: [1, 2] },
+    ];
+    // When
+    const rows = buildStepIngredientRows(steps, SAVED);
+    // Then
+    expect(rows).toEqual([
+      { stepId: "s1", ingredientId: "i1" },
+      { stepId: "s1", ingredientId: "i2" },
+      { stepId: "s2", ingredientId: "i2" },
+    ]);
+  });
+
+  it("whenBuild_givenStepsWithoutIngredients_thenEmptyRows", () => {
+    expect(buildStepIngredientRows([stepRequest(1)], SAVED)).toEqual([]);
+  });
+
+  it("whenBuild_givenPositionNotSaved_thenThrows", () => {
+    const steps = [{ ...stepRequest(1), ingredientPositions: [7] }];
+
+    expect(() => buildStepIngredientRows(steps, SAVED)).toThrow("No se puede relacionar");
   });
 });

@@ -32,6 +32,8 @@ export type StepDto = {
   temperature: number | null;
   power: number | null;
   timeSeconds: number | null;
+  /** Ingredientes relacionados con el paso, en el orden de la receta. Vacío si no hay. */
+  ingredients: IngredientDto[];
 };
 
 export type RecipeDetail = RecipeListItem & {

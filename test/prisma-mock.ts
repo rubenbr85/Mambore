@@ -7,11 +7,13 @@ export function createPrismaMock() {
     recipe: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
       deleteMany: vi.fn(),
     },
     ingredient: { deleteMany: vi.fn() },
+    stepIngredient: { createMany: vi.fn() },
     step: {
       count: vi.fn(),
       create: vi.fn(),

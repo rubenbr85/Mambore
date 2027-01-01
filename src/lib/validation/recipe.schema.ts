@@ -23,20 +23,31 @@ function hasUniqueStepNumbers(steps: { stepNumber: number }[]): boolean {
   return new Set(numbers).size === numbers.length;
 }
 
+function hasKnownIngredients(recipe: { ingredients: unknown[]; steps: { ingredientPositions: number[] }[] }): boolean {
+  return recipe.steps.every((step) =>
+    step.ingredientPositions.every((position) => position <= recipe.ingredients.length),
+  );
+}
+
 /** Receta completa: se usa tanto para crear (POST) como para reemplazar (PUT). */
-export const recipeSchema = z.object({
-  title: z.string().trim().min(1, "El título es obligatorio").max(200),
-  description: z.string().trim().max(5000).default(""),
-  imageUrl: optionalUrl,
-  referenceUrl: optionalUrl,
-  difficultyId: z.int().positive(),
-  totalTimeMinutes: z.int().min(0),
-  ingredients: z.array(ingredientSchema).default([]),
-  steps: z
-    .array(recipeStepSchema)
-    .default([])
-    .refine(hasUniqueStepNumbers, { message: "Hay pasos con el mismo stepNumber" }),
-});
+export const recipeSchema = z
+  .object({
+    title: z.string().trim().min(1, "El título es obligatorio").max(200),
+    description: z.string().trim().max(5000).default(""),
+    imageUrl: optionalUrl,
+    referenceUrl: optionalUrl,
+    difficultyId: z.int().positive(),
+    totalTimeMinutes: z.int().min(0),
+    ingredients: z.array(ingredientSchema).default([]),
+    steps: z
+      .array(recipeStepSchema)
+      .default([])
+      .refine(hasUniqueStepNumbers, { message: "Hay pasos con el mismo stepNumber" }),
+  })
+  .refine(hasKnownIngredients, {
+    path: ["steps"],
+    message: "Hay pasos con ingredientes que no están en la receta",
+  });
 
 /** Query de GET /api/recipes. Los valores llegan como texto. */
 export const recipeFiltersSchema = z.object({

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StepDto } from "@/types/recipe";
 import { MockLink } from "../../test/dom";
+import { ingredientRow } from "../../test/factories";
 
 vi.mock("next/link", () => ({ default: MockLink }));
 
@@ -20,6 +21,7 @@ function step(stepNumber: number, overrides: Partial<StepDto> = {}): StepDto {
     temperature: null,
     power: null,
     timeSeconds: null,
+    ingredients: [],
     ...overrides,
   };
 }
@@ -119,6 +121,31 @@ describe("StepViewer", () => {
     expect(screen.getByLabelText("Temporizador")).toBeTruthy();
     expect(screen.getByText("1:30")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Iniciar/ })).toBeTruthy();
+  });
+
+  it("whenRender_givenStepIngredients_thenListsThemInOrder", () => {
+    renderViewer([step(1, { ingredients: [ingredientRow(1, "1 cebolla"), ingredientRow(2, "30 ml de aceite")] })]);
+
+    expect(screen.getByRole("heading", { name: "Ingredientes de este paso" })).toBeTruthy();
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["1 cebolla", "30 ml de aceite"]);
+  });
+
+  it("whenNext_givenDifferentIngredients_thenShowsOnlyThoseOfCurrentStep", async () => {
+    renderViewer([
+      step(1, { ingredients: [ingredientRow(1, "1 cebolla")] }),
+      step(2, { ingredients: [ingredientRow(2, "sal")] }),
+    ]);
+
+    await userEvent.click(screen.getByRole("button", { name: /Siguiente/ }));
+
+    expect(screen.getByText("sal")).toBeTruthy();
+    expect(screen.queryByText("1 cebolla")).toBeNull();
+  });
+
+  it("whenRender_givenNoStepIngredients_thenNoSection", () => {
+    renderViewer([step(1)]);
+
+    expect(screen.queryByText("Ingredientes de este paso")).toBeNull();
   });
 
   it("whenSwipeLeft_givenSteps_thenNext", () => {

@@ -84,6 +84,30 @@ describe("recipeSchema", () => {
   });
 });
 
+describe("recipeSchema step ingredients", () => {
+  const TWO_INGREDIENTS = [{ rawText: "1 cebolla" }, { rawText: "30 ml de aceite" }];
+
+  function recipeWithPositions(ingredients: unknown[], ingredientPositions: number[]) {
+    return validRecipe({ ingredients, steps: [{ stepNumber: 1, description: "Sofreír", ingredientPositions }] });
+  }
+
+  it("whenParse_givenPositionsUpToLastIngredient_thenKept", () => {
+    const result = recipeSchema.parse(recipeWithPositions(TWO_INGREDIENTS, [1, 2]));
+    expect(result.steps[0].ingredientPositions).toEqual([1, 2]);
+  });
+
+  it("whenParse_givenPositionBeyondLastIngredient_thenErrorOnSteps", () => {
+    const result = recipeSchema.safeParse(recipeWithPositions(TWO_INGREDIENTS, [3]));
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({ path: ["steps"], message: "Hay pasos con ingredientes que no están en la receta" }),
+    ]);
+  });
+
+  it("whenParse_givenPositionAndRecipeWithoutIngredients_thenRejected", () => {
+    expect(recipeSchema.safeParse(recipeWithPositions([], [1])).success).toBe(false);
+  });
+});
+
 describe("recipeFiltersSchema", () => {
   it("whenParse_givenQueryStrings_thenCoercesNumbers", () => {
     const result = recipeFiltersSchema.parse({ q: " pollo ", difficultyId: "2", maxTime: "45" });

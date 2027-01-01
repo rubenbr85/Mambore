@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   emptyFormState,
   emptyIngredient,
@@ -8,6 +8,7 @@ import {
   moveTarget,
   parseOptionalInt,
   toFormState,
+  toggleIngredientKey,
   toRecipePayload,
   toTotalSeconds,
   type RecipeFormState,
@@ -41,7 +42,7 @@ function detail(): RecipeDetail {
     updatedAt: "2026-12-01T10:00:00.000Z",
     ingredients: [{ id: "i1", rawText: "sal", normalized: null, position: 1 }],
     steps: [
-      { id: "s1", stepNumber: 1, description: "Cocinar", jar: null, blade: "Picadora", speed: 3, temperature: 90, power: null, timeSeconds: 125 },
+      { id: "s1", stepNumber: 1, description: "Cocinar", jar: null, blade: "Picadora", speed: 3, temperature: 90, power: null, timeSeconds: 125, ingredients: [] },
     ],
   };
 }
@@ -101,8 +102,8 @@ describe("toRecipePayload", () => {
     const payload = toRecipePayload(filledState());
 
     expect(payload.steps).toEqual([
-      { stepNumber: 1, description: "Trocear", jar: null, blade: null, speed: 5, temperature: null, power: null, timeSeconds: 10 },
-      { stepNumber: 2, description: "Cocinar", jar: "Principal", blade: null, speed: null, temperature: 100, power: null, timeSeconds: 1200 },
+      { stepNumber: 1, description: "Trocear", jar: null, blade: null, speed: 5, temperature: null, power: null, timeSeconds: 10, ingredientPositions: [] },
+      { stepNumber: 2, description: "Cocinar", jar: "Principal", blade: null, speed: null, temperature: 100, power: null, timeSeconds: 1200, ingredientPositions: [] },
     ]);
   });
 
@@ -150,6 +151,7 @@ describe("toFormState", () => {
       temperature: 90,
       power: null,
       timeSeconds: 125,
+      ingredientPositions: [],
     });
     expect(payload.ingredients).toEqual([{ rawText: "sal", normalized: null }]);
   });
@@ -160,6 +162,79 @@ describe("toFormState", () => {
 
     expect(state.steps[0].minutes).toBe("");
     expect(state.steps[0].seconds).toBe("");
+  });
+});
+
+describe("step ingredients", () => {
+  const onion = { ...emptyIngredient(), rawText: "1 cebolla" };
+  const blank = { ...emptyIngredient(), rawText: " " };
+  const oil = { ...emptyIngredient(), rawText: "30 ml de aceite" };
+
+  function positionsFor(ingredients: RecipeFormState["ingredients"], ingredientKeys: string[]): number[] {
+    const state = filledState({ ingredients, steps: [{ ...emptyStep(), ingredientKeys }] });
+    return toRecipePayload(state).steps[0].ingredientPositions;
+  }
+
+  it("whenConvert_givenSelectedKeys_thenPositionsInRecipeOrder", () => {
+    expect(positionsFor([onion, oil], [oil.key, onion.key])).toEqual([1, 2]);
+  });
+
+  it("whenConvert_givenBlankIngredientBefore_thenPositionSkipsIt", () => {
+    expect(positionsFor([onion, blank, oil], [oil.key])).toEqual([2]);
+  });
+
+  it("whenConvert_givenRemovedOrBlankedIngredient_thenNoLongerLinked", () => {
+    expect(positionsFor([blank, oil], [onion.key, blank.key])).toEqual([]);
+  });
+
+  it("whenConvert_givenReorderedIngredients_thenStillLinkedToTheSameOne", () => {
+    expect(positionsFor(moveIngredient([onion, oil], 0, 1), [onion.key])).toEqual([2]);
+  });
+
+  it("whenRoundTrip_givenLinkedStep_thenSamePositions", () => {
+    // Given
+    const base = detail();
+    const pepper = { id: "i2", rawText: "pimienta", normalized: null, position: 2 };
+    const linked = { ...base, ingredients: [...base.ingredients, pepper], steps: [{ ...base.steps[0], ingredients: [pepper] }] };
+    // When
+    const payload = toRecipePayload(toFormState(linked));
+    // Then
+    expect(payload.steps[0].ingredientPositions).toEqual([2]);
+  });
+
+  it("whenToggle_givenUnselectedKey_thenAdded", () => {
+    expect(toggleIngredientKey(["a"], "b")).toEqual(["a", "b"]);
+  });
+
+  it("whenToggle_givenSelectedKey_thenRemoved", () => {
+    expect(toggleIngredientKey(["a", "b"], "a")).toEqual(["b"]);
+  });
+});
+
+describe("keys across server and browser", () => {
+  /** Carga el módulo desde cero, como hacen por separado el servidor y el navegador. */
+  async function loadModule(window: object | undefined) {
+    vi.resetModules();
+    vi.stubGlobal("window", window);
+    return import("@/lib/recipe-form");
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("whenAddIngredientInBrowser_givenStateFromServer_thenStepLinksUnchanged", async () => {
+    // Given
+    const base = detail();
+    const recipe = { ...base, steps: [{ ...base.steps[0], ingredients: base.ingredients }] };
+    const server = await loadModule(undefined);
+    const state = server.toFormState(recipe);
+    const browser = await loadModule({});
+    // When
+    const added = { ...browser.emptyIngredient(), rawText: "pimienta" };
+    const payload = browser.toRecipePayload({ ...state, ingredients: [...state.ingredients, added] });
+    // Then
+    expect(payload.steps[0].ingredientPositions).toEqual([1]);
   });
 });
 

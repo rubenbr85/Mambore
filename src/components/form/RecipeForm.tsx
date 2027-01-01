@@ -79,7 +79,7 @@ export function RecipeForm({ initial, difficulties, recipeId }: Props) {
       {status.message && <ErrorBanner message={status.message} />}
       <BasicFields state={state} errors={status.errors} difficulties={difficulties} photoField={photoField} onChange={patch} />
       <IngredientsEditor items={state.ingredients} errors={status.errors.ingredients} onChange={(ingredients) => patch({ ingredients })} />
-      <StepsEditor items={state.steps} errors={status.errors.steps} onChange={(steps) => patch({ steps })} />
+      <StepsEditor items={state.steps} ingredients={state.ingredients} errors={status.errors.steps} onChange={(steps) => patch({ steps })} />
       {recipeId && <DeleteRecipe recipeId={recipeId} />}
       <SaveBar saving={status.saving} disabled={status.saving || photo.preparing} isNew={!recipeId} />
     </form>

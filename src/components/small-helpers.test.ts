@@ -9,7 +9,7 @@ const { hasMachineSettings } = await import("@/components/MachineSettings");
 const { stepValue } = await import("@/components/form/NumberStepper");
 
 function step(overrides: Partial<StepDto> = {}): StepDto {
-  return { id: "s1", stepNumber: 1, description: "x", jar: null, blade: null, speed: null, temperature: null, power: null, timeSeconds: null, ...overrides };
+  return { id: "s1", stepNumber: 1, description: "x", jar: null, blade: null, speed: null, temperature: null, power: null, timeSeconds: null, ingredients: [], ...overrides };
 }
 
 describe("showsBottomNavigation", () => {

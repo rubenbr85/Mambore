@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NotFoundError } from "@/lib/http/errors";
-import { RECIPE_ID, STEP_ID, createStepRequest, stepRow } from "../../test/factories";
+import { RECIPE_ID, STEP_ID, createStepRequest, ingredientRow, stepRow } from "../../test/factories";
 import { createPrismaMock, sqlOf } from "../../test/prisma-mock";
 
 const prisma = createPrismaMock();
 vi.mock("@/lib/prisma", () => ({ prisma }));
 
 const service = await import("@/services/step.service");
+const { stepInclude } = await import("@/services/recipe.service");
 
 /** [desde, delta] de cada desplazamiento (cada uno son 2 $executeRaw). */
 function shifts(): [number, number][] {
@@ -53,6 +54,8 @@ describe("createStep", () => {
     expect(prisma.step.create.mock.calls[0][0].data).toEqual(
       expect.objectContaining({ recipeId: RECIPE_ID, stepNumber: 4, description: "Servir" }),
     );
+    expect(prisma.step.create.mock.calls[0][0].include).toEqual(stepInclude);
+    expect(result.ingredients).toEqual([]);
   });
 
   it("whenCreate_givenOccupiedPosition_thenShiftsFollowingStepsBeforeInserting", async () => {
@@ -92,7 +95,18 @@ describe("updateStep", () => {
     expect(prisma.step.update).toHaveBeenCalledWith({
       where: { id: STEP_ID },
       data: { speed: 3, stepNumber: 2 },
+      include: stepInclude,
     });
+  });
+
+  it("whenUpdate_givenStepWithIngredients_thenReturnsThemUnchanged", async () => {
+    prisma.step.findFirst.mockResolvedValue(stepRow(2));
+    prisma.step.update.mockResolvedValue(stepRow(2, { ingredients: [{ ingredient: ingredientRow() }] }));
+
+    const result = await service.updateStep(RECIPE_ID, STEP_ID, { speed: 3 });
+
+    expect(result.ingredients).toEqual([ingredientRow()]);
+    expect(prisma.stepIngredient.createMany).not.toHaveBeenCalled();
   });
 
   it("whenUpdate_givenStepFromAnotherRecipe_thenSearchesByBothIds", async () => {
